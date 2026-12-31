@@ -1,44 +1,164 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<title>跨年礼物</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{height:100vh;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.box{width:220px;height:160px;position:relative;cursor:pointer}
-.lid{width:100%;height:40px;background:#c82423;position:absolute;top:0;left:0;transform-origin:bottom center;transition:transform .6s ease;z-index:2}
-.base{width:100%;height:120px;background:#e63939;position:absolute;bottom:0;border-radius:0 0 12px 12px}
-.box.open .lid{transform:rotateX(-110deg)}
-.msg{position:absolute;top:-80px;width:100%;text-align:center;color:#fff;font-size:22px;opacity:0;transition:opacity .5s;pointer-events:none}
-.box.open .msg{opacity:1}
-.firework{position:fixed;pointer-events:none}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>极光粒子圣诞树</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: #050510;
+        }
+        canvas {
+            display: block;
+        }
+    </style>
 </head>
 <body>
-<div class="box" id="gift">
-  <div class="msg">新年快乐✨万事顺意</div>
-  <div class="lid"></div>
-  <div class="base"></div>
-</div>
-<script>
-const gift=document.getElementById('gift');
-gift.onclick=()=>{
-  gift.classList.add('open');
-  for(let i=0;i<30;i++){
-    setTimeout(()=>{
-      let s=document.createElement('div');
-      s.className='firework';
-      s.style.left=Math.random()*100+'vw';
-      s.style.top=Math.random()*100+'vh';
-      s.style.width=s.style.height=Math.random()*8+4+'px';
-      s.style.background=`hsl(${Math.random()*360},70%,60%)`;
-      s.style.borderRadius='50%';
-      document.body.appendChild(s);
-      setTimeout(()=>s.remove(),800);
-    },i*60)
-  }
-}
-</script>
+    <canvas id="canvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        let width, height, cx, cy;
+
+        // 初始化画布大小
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            cx = width / 2;
+            cy = height / 2;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // 1. 绘制极光背景
+        function drawAurora(time) {
+            ctx.globalCompositeOperation = 'source-over';
+            // 夜空底色
+            let bgGrad = ctx.createLinearGradient(0, 0, 0, height);
+            bgGrad.addColorStop(0, '#020208');
+            bgGrad.addColorStop(1, '#0a0a20');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, width, height);
+
+            // 极光效果 (使用叠加发光模式)
+            ctx.globalCompositeOperation = 'lighter';
+            for (let i = 0; i < 3; i++) {
+                ctx.beginPath();
+                let grad = ctx.createLinearGradient(0, 0, width, 0);
+                // 青绿色与紫红色的极光渐变
+                grad.addColorStop(0, 'rgba(0, 255, 200, 0)');
+                grad.addColorStop(0.5, i % 2 === 0 ? 'rgba(0, 255, 200, 0.15)' : 'rgba(200, 0, 255, 0.15)');
+                grad.addColorStop(1, 'rgba(0, 255, 200, 0)');
+                ctx.fillStyle = grad;
+
+                // 极光波浪动画
+                ctx.moveTo(0, height * 0.3);
+                for (let x = 0; x <= width; x += 20) {
+                    let y = height * 0.3 + Math.sin(x * 0.005 + time * 0.001 + i * 2) * 100 + Math.sin(x * 0.01 - time * 0.0015) * 50;
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(width, 0);
+                ctx.lineTo(0, 0);
+                ctx.fill();
+            }
+        }
+
+        // 2. 绘制树顶星芒
+        function drawStar(x, y, spikes, outerRadius, innerRadius, color, time) {
+            let rot = Math.PI / 2 * 3;
+            let step = Math.PI / spikes;
+            let pulse = Math.sin(time * 0.005) * 5; // 呼吸闪烁效果
+
+            ctx.beginPath();
+            ctx.moveTo(x, y - outerRadius - pulse);
+            for (let i = 0; i < spikes; i++) {
+                ctx.lineTo(x + Math.cos(rot) * (outerRadius + pulse), y + Math.sin(rot) * (outerRadius + pulse));
+                rot += step;
+                ctx.lineTo(x + Math.cos(rot) * (innerRadius + pulse/2), y + Math.sin(rot) * (innerRadius + pulse/2));
+                rot += step;
+            }
+            ctx.lineTo(x, y - outerRadius - pulse);
+            ctx.closePath();
+            ctx.fillStyle = color;
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = color;
+            ctx.fill();
+            ctx.shadowBlur = 0; // 重置阴影
+        }
+
+        // 3. 绘制底部水面光纹
+        function drawRipples(time) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+            ctx.lineWidth = 1;
+            for (let i = 0; i < 4; i++) {
+                let radius = 50 + i * 40 + Math.sin(time * 0.002 + i) * 10;
+                ctx.beginPath();
+                // 椭圆模拟透视水面
+                ctx.ellipse(cx, cy + 250, radius * 1.5, radius * 0.3, 0, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        }
+
+        // 4. 绘制螺旋粒子圣诞树
+        function drawTree(time) {
+            const numParticles = 1500; // 粒子数量
+            const treeHeight = 400;    // 树高
+            const baseRadius = 150;    // 底部半径
+            const turns = 6;           // 螺旋圈数
+
+            for (let i = 0; i < numParticles; i++) {
+                // 计算粒子在树上的相对高度 (0 到 1)
+                let t = i / numParticles;
+                let y = cy + 200 - t * treeHeight; 
+                
+                // 螺旋角度：随高度增加而变大，加入时间变量使其旋转
+                let angle = t * Math.PI * 2 * turns + time * 0.001; 
+                
+                // 半径：越往上越小，形成锥形
+                let radius = baseRadius * (1 - t); 
+                
+                // 伪3D投影 (X轴拉伸，Y轴压缩模拟透视)
+                let x = cx + Math.cos(angle) * radius;
+                let z = Math.sin(angle) * radius; // Z轴用于模拟深度
+                
+                // 深度影响大小和透明度 (前面的粒子大且亮，后面的小且暗)
+                let scale = (z + radius) / (radius * 2); 
+                let size = 1 + scale * 2;
+                let alpha = 0.2 + scale * 0.8;
+
+                // 绘制粒子
+                ctx.beginPath();
+                ctx.arc(x, y + z * 0.2, size, 0, Math.PI * 2);
+                // 银白色与淡蓝色交替
+                ctx.fillStyle = i % 5 === 0 ? `rgba(200, 230, 255, ${alpha})` : `rgba(255, 255, 255, ${alpha})`;
+                ctx.fill();
+            }
+        }
+
+        // 动画主循环
+        function animate(time) {
+            // 1. 背景与极光
+            drawAurora(time);
+            
+            // 2. 底部光纹
+            drawRipples(time);
+            
+            // 3. 圣诞树主体
+            ctx.globalCompositeOperation = 'lighter'; // 开启叠加发光
+            drawTree(time);
+            
+            // 4. 树顶星芒
+            drawStar(cx, cy - 210, 5, 20, 8, '#ffffff', time);
+
+            requestAnimationFrame(animate);
+        }
+
+        // 启动动画
+        requestAnimationFrame(animate);
+    </script>
 </body>
 </html>
